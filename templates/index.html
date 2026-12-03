@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attention Studio AI — Module 12: Advanced Attention</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Top Navigation Header -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <div class="logo-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"></path>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h1>Attention Studio <span class="badge-tag">AI</span></h1>
+                <p class="brand-sub">Module 12: Advanced Attention · Scaled Dot-Product, Self vs. Cross & Modern Innovations</p>
+            </div>
+        </div>
+        <div class="nav-controls">
+            <span class="status-pill"><span class="pulse-dot"></span> Port 8155 Live</span>
+            <a href="http://localhost:8050" class="btn-ghost">← Master Portal</a>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="tab-sdpa">
+            <span class="tab-num">01</span>
+            <span class="tab-label">Scaled Dot-Product Lab</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-self-cross">
+            <span class="tab-num">02</span>
+            <span class="tab-label">Self vs. Cross Attention</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-modern-variants">
+            <span class="tab-num">03</span>
+            <span class="tab-label">Modern Variants (GQA & Flash)</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-kv-cache">
+            <span class="tab-num">04</span>
+            <span class="tab-label">KV Cache & Memory Calculator</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-benchmark">
+            <span class="tab-num">05</span>
+            <span class="tab-label">Benchmark & Quiz Arena</span>
+        </button>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="main-content">
+        <!-- ========================================== -->
+        <!-- TAB 1: SCALED DOT-PRODUCT LAB -->
+        <!-- ========================================== -->
+        <section id="tab-sdpa" class="tab-panel active">
+            <div class="panel-header">
+                <div>
+                    <h2>Scaled Dot-Product Attention: Mathematical Deep Dive</h2>
+                    <p class="section-desc">
+                        Explore how Query, Key, and Value vectors project into dynamic attention distributions.
+                        Examine the mathematical necessity of the <code class="math-inline">1 / &radic;d_k</code> scaling factor.
+                    </p>
+                </div>
+                <div class="formula-box">
+                    <span class="formula-title">Core Formula</span>
+                    <div class="math-display">Attention(Q, K, V) = softmax(&frac{Q K<sup>T</sup>}{&radic;d<sub>k</sub>} + M) V</div>
+                </div>
+            </div>
+
+            <!-- Input Controls Card -->
+            <div class="card glass-card">
+                <div class="card-header">
+                    <h3>Input Sequence & Attention Hyperparameters</h3>
+                    <div class="preset-group">
+                        <span class="preset-label">Presets:</span>
+                        <button class="btn-chip" onclick="loadSDPAPreset(0)">Winograd Schema ("it")</button>
+                        <button class="btn-chip" onclick="loadSDPAPreset(1)">Transformer Definition</button>
+                        <button class="btn-chip" onclick="loadSDPAPreset(2)">Causal LM Generation</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="sdpa-input-text">Input Sentence / Token Stream:</label>
+                        <input type="text" id="sdpa-input-text" class="input-text" 
+                               value="The animal didn't cross the street because it was too tired">
+                    </div>
+
+                    <div class="toggle-row">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="sdpa-scaling-toggle" checked>
+                            <span class="slider"></span>
+                            <span class="toggle-text">Scale by <code class="math-inline">1 / &radic;d_k</code> (Softmax Stability)</span>
+                        </label>
+
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="sdpa-causal-toggle">
+                            <span class="slider"></span>
+                            <span class="toggle-text">Causal / Autoregressive Mask (Lower Triangular)</span>
+                        </label>
+
+                        <button id="btn-compute-sdpa" class="btn-primary" onclick="computeSDPA()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                            Compute Attention Matrix
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Heatmap and Diagnostics Grid -->
+            <div class="grid-2col">
+                <!-- Heatmap View -->
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Attention Weights Heatmap <span id="heatmap-shape-badge" class="badge-info"></span></h3>
+                        <span class="help-text">Hover over cells to inspect exact token-to-token weights</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="heatmap-container" id="sdpa-heatmap-container">
+                            <div class="placeholder-text">Click "Compute Attention Matrix" to visualize...</div>
+                        </div>
+                        <div class="heatmap-legend">
+                            <span>0.00 (Minimal Attention)</span>
+                            <div class="legend-gradient"></div>
+                            <span>1.00 (Maximum Attention)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step-by-Step Mathematical Audit -->
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Step-by-Step Computational Audit</h3>
+                        <span class="badge-tag">NumPy Engine</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="step-accordion" id="sdpa-step-accordion">
+                            <div class="audit-item">
+                                <div class="audit-step-header">
+                                    <span class="step-badge">Step 1</span>
+                                    <h4>Raw Dot Product Scores: Q &middot; K<sup>T</sup></h4>
+                                </div>
+                                <p class="audit-text">Computes unscaled affinities by projecting queries against keys. Variance scales proportionally with <code class="math-inline">d_k</code>.</p>
+                                <div class="metric-pill" id="audit-raw-var">Raw Variance: --</div>
+                            </div>
+
+                            <div class="audit-item">
+                                <div class="audit-step-header">
+                                    <span class="step-badge">Step 2</span>
+                                    <h4>Scaling by 1 / &radic;d<sub>k</sub></h4>
+                                </div>
+                                <p class="audit-text">Normalizes variance back to unit standard deviation (1.0), preventing extreme logit spread.</p>
+                                <div class="metric-pill" id="audit-scaled-var">Scaled Variance: --</div>
+                            </div>
+
+                            <div class="audit-item">
+                                <div class="audit-step-header">
+                                    <span class="step-badge">Step 3</span>
+                                    <h4>Mask Application (M)</h4>
+                                </div>
+                                <p class="audit-text" id="audit-mask-desc">No mask applied (bidirectional full visibility).</p>
+                            </div>
+
+                            <div class="audit-item">
+                                <div class="audit-step-header">
+                                    <span class="step-badge">Step 4</span>
+                                    <h4>Stable Softmax Normalization</h4>
+                                </div>
+                                <p class="audit-text">Exponentiates shifted scores <code class="math-inline">exp(x - max(x))</code> across row positions to ensure probabilities sum to exactly 1.0.</p>
+                                <div class="metric-pill" id="audit-entropy">Entropy: --</div>
+                            </div>
+
+                            <div class="audit-item">
+                                <div class="audit-step-header">
+                                    <span class="step-badge">Step 5</span>
+                                    <h4>Value Aggregation: Output = A &middot; V</h4>
+                                </div>
+                                <p class="audit-text">Each token's new representation is a weighted mixture of all input value vectors.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deep Dive: The 1/sqrt(d_k) Variance Theorem -->
+            <div class="card glass-card mt-4">
+                <div class="card-header">
+                    <h3>Mathematical Proof: Why Divide by &radic;d<sub>k</sub>? (Vanishing Gradients)</h3>
+                    <button class="btn-secondary" onclick="runScalingAnalysis()">Run Empirical Monte-Carlo Test</button>
+                </div>
+                <div class="card-body">
+                    <div class="grid-3col">
+                        <div class="proof-card">
+                            <h4>1. Variance Expansion</h4>
+                            <p>Let <code class="math-inline">q, k ~ N(0, 1)</code> with dimension <code class="math-inline">d_k</code>. Their dot product is a sum of <code class="math-inline">d_k</code> independent random variables:</p>
+                            <div class="math-code">E[q &middot; k] = 0</div>
+                            <div class="math-code">Var(q &middot; k) = &sum; Var(q<sub>i</sub> k<sub>i</sub>) = d<sub>k</sub></div>
+                            <p>For <code class="math-inline">d_k = 64</code>, standard deviation is <code class="math-inline">&sigma; = 8</code>. For <code class="math-inline">d_k = 512</code>, <code class="math-inline">&sigma; = 22.6</code>!</p>
+                        </div>
+
+                        <div class="proof-card">
+                            <h4>2. Softmax Saturation</h4>
+                            <p>When logits become large (<code class="math-inline">&plusmn; 20</code>), the softmax function collapses into a one-hot distribution:</p>
+                            <div class="math-code">p<sub>max</sub> &rarr; 1.0,  p<sub>others</sub> &rarr; 0.0</div>
+                            <p>The derivative of softmax is <code class="math-inline">&part;p<sub>i</sub> / &part;z<sub>j</sub> = p<sub>i</sub>(&delta;<sub>ij</sub> - p<sub>j</sub>)</code>. As <code class="math-inline">p<sub>i</sub> &rarr; 1</code>, the gradient vanishes to <strong class="text-danger">0.0</strong>.</p>
+                        </div>
+
+                        <div class="proof-card">
+                            <h4>3. The Scaled Fix</h4>
+                            <p>Dividing by <code class="math-inline">&radic;d_k</code> rescales the variance back to unit variance:</p>
+                            <div class="math-code">Var(&frac{q &middot; k}{&radic;d<sub>k</sub>}) = &frac{d<sub>k</sub>}{d<sub>k</sub>} = 1.0</div>
+                            <p>Logits remain in the moderate range (<code class="math-inline">&plusmn; 2.5</code>), ensuring balanced gradients and stable training backpropagation.</p>
+                        </div>
+                    </div>
+
+                    <div id="scaling-test-results" class="results-box mt-3" style="display: none;">
+                        <!-- Dynamic analysis results populated here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: SELF VS CROSS ATTENTION -->
+        <!-- ========================================== -->
+        <section id="tab-self-cross" class="tab-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>Self-Attention vs. Cross-Attention: Structural Comparison</h2>
+                    <p class="section-desc">
+                        Analyze how query, key, and value origins define architecture behavior. Contrast square encoder matrices with rectangular encoder-decoder cross-attention bridges.
+                    </p>
+                </div>
+            </div>
+
+            <div class="card glass-card">
+                <div class="card-header">
+                    <h3>Dual-Sequence Test Inputs</h3>
+                    <div class="preset-group">
+                        <span class="preset-label">Scenarios:</span>
+                        <button class="btn-chip" onclick="loadSelfCrossPreset(0)">English &rarr; German MT</button>
+                        <button class="btn-chip" onclick="loadSelfCrossPreset(1)">Question Answering (SQuAD)</button>
+                        <button class="btn-chip" onclick="loadSelfCrossPreset(2)">Document Summarization</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="grid-2col">
+                        <div class="form-group">
+                            <label for="sc-source-text">Source Sequence (Encoder Context X):</label>
+                            <input type="text" id="sc-source-text" class="input-text" 
+                                   value="Deep learning models translate human speech with high fidelity.">
+                        </div>
+                        <div class="form-group">
+                            <label for="sc-target-text">Target Sequence (Decoder State Y):</label>
+                            <input type="text" id="sc-target-text" class="input-text" 
+                                   value="Tiefe Lernmodelle übersetzen menschliche Sprache mit hoher Genauigkeit.">
+                        </div>
+                    </div>
+                    <button class="btn-primary" onclick="compareSelfCross()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+                        Execute Architectural Comparison
+                    </button>
+                </div>
+            </div>
+
+            <!-- Heatmaps Comparison -->
+            <div class="grid-2col mt-4">
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Encoder Self-Attention (Source Sequence)</h3>
+                        <span class="badge-tag">Square Matrix [N_src &times; N_src]</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-sub-info">Every source token attends to all tokens in its own sequence (Q, K, V from X).</p>
+                        <div id="self-heatmap-container" class="heatmap-container">
+                            <div class="placeholder-text">Click "Execute Architectural Comparison"...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body card glass-card">
+                    <div class="card-header">
+                        <h3>Decoder-Encoder Cross-Attention Bridge</h3>
+                        <span class="badge-tag badge-cyan">Rectangular Matrix [N_tgt &times; N_src]</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-sub-info">Target queries (Y) interrogate source keys/values (X) to transfer contextual knowledge.</p>
+                        <div id="cross-heatmap-container" class="heatmap-container">
+                            <div class="placeholder-text">Click "Execute Architectural Comparison"...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comparative Matrix Table -->
+            <div class="card glass-card mt-4">
+                <div class="card-header">
+                    <h3>Architectural Contrast Matrix</h3>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="data-table" id="sc-comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>Dimension / Property</th>
+                                    <th>Self-Attention (Encoder / Decoder)</th>
+                                    <th>Cross-Attention (Encoder-Decoder Bridge)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: MODERN ATTENTION VARIANTS (GQA & FLASH) -->
+        <!-- ========================================== -->
+        <section id="tab-modern-variants" class="tab-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>Modern Attention Innovations & Efficient Architectures</h2>
+                    <p class="section-desc">
+                        Explore the cutting-edge designs powering production LLMs: Grouped-Query Attention (GQA in Llama 3 & Mistral),
+                        Sliding Window Attention, and FlashAttention Online Softmax.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Variant Selector Chips -->
+            <div class="variant-nav">
+                <button class="variant-pill active" onclick="switchVariant('gqa')">Grouped-Query Attention (GQA)</button>
+                <button class="variant-pill" onclick="switchVariant('sliding')">Sliding Window Attention (Mistral)</button>
+                <button class="variant-pill" onclick="switchVariant('flash')">FlashAttention (Online Softmax)</button>
+            </div>
+
+            <!-- Variant 1: GQA Simulator -->
+            <div id="variant-section-gqa" class="variant-subpanel active">
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Grouped-Query Attention (GQA) Playground</h3>
+                        <span class="badge-tag">Used in Llama 3 (8B & 70B), Mistral 7B</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-sub-info">
+                            Standard Multi-Head Attention (MHA) creates independent Key-Value heads for every Query head.
+                            In long-context generation, the KV cache quickly exhausts GPU VRAM. GQA groups multiple Query heads to share a single Key-Value head pair!
+                        </p>
+                        <div class="grid-3col">
+                            <div class="form-group">
+                                <label for="gqa-num-q">Number of Query Heads (H<sub>Q</sub>):</label>
+                                <select id="gqa-num-q" class="input-select" onchange="updateGQAParams()">
+                                    <option value="8" selected>8 Heads</option>
+                                    <option value="16">16 Heads</option>
+                                    <option value="32">32 Heads (Llama 3 8B)</option>
+                                    <option value="64">64 Heads (Llama 3 70B)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="gqa-num-kv">Number of Key-Value Heads (H<sub>KV</sub>):</label>
+                                <select id="gqa-num-kv" class="input-select">
+                                    <option value="1">1 Head (MQA - Multi-Query)</option>
+                                    <option value="2" selected>2 Heads (4:1 GQA)</option>
+                                    <option value="4">4 Heads (2:1 GQA)</option>
+                                    <option value="8">8 Heads (1:1 MHA - Multi-Head)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button class="btn-primary" onclick="simulateGQA()">Simulate GQA Forward Pass</button>
+                            </div>
+                        </div>
+
+                        <div id="gqa-output-container" class="mt-4" style="display: none;">
+                            <!-- Output metrics & grouping map -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Variant 2: Sliding Window -->
+            <div id="variant-section-sliding" class="variant-subpanel">
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Local / Sliding Window Attention Simulator</h3>
+                        <span class="badge-tag">Used in Mistral 7B & Longformer</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-sub-info">
+                            By constraining each token to attend only to its immediate neighborhood (<code class="math-inline">W</code> window),
+                            computational complexity scales linearly <code class="math-inline">O(N &middot; W)</code> instead of quadratic <code class="math-inline">O(N<sup>2</sup>)</code>.
+                        </p>
+                        <div class="grid-3col">
+                            <div class="form-group">
+                                <label for="sw-seq-len">Sequence Length (N):</label>
+                                <input type="number" id="sw-seq-len" class="input-text" value="12" min="6" max="24">
+                            </div>
+                            <div class="form-group">
+                                <label for="sw-window-size">Window Size (W):</label>
+                                <input type="number" id="sw-window-size" class="input-text" value="3" min="1" max="8">
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button class="btn-primary" onclick="simulateSlidingWindow()">Generate Band-Diagonal Mask</button>
+                            </div>
+                        </div>
+
+                        <div id="sw-output-container" class="mt-4" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Variant 3: FlashAttention -->
+            <div id="variant-section-flash" class="variant-subpanel">
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>FlashAttention: Online Softmax Block Tiling Simulation</h3>
+                        <span class="badge-tag">Tri Dao et al. (Stanford / FlashAttention-2)</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-sub-info">
+                            FlashAttention doesn't approximate attention—it computes <strong>exact attention</strong> by fusing operations into fast GPU SRAM.
+                            Using the Online Softmax algorithm with running maximums and normalizers, it avoids ever writing the <code class="math-inline">N &times; N</code> attention matrix to slow HBM!
+                        </p>
+                        <div class="grid-3col">
+                            <div class="form-group">
+                                <label for="fa-seq-len">Sequence Length (N):</label>
+                                <input type="number" id="fa-seq-len" class="input-text" value="12" min="6" max="32">
+                            </div>
+                            <div class="form-group">
+                                <label for="fa-block-size">SRAM Block Tile Size (B<sub>c</sub>):</label>
+                                <input type="number" id="fa-block-size" class="input-text" value="4" min="2" max="8">
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button class="btn-primary" onclick="simulateOnlineSoftmax()">Step Through Block Softmax</button>
+                            </div>
+                        </div>
+
+                        <div id="fa-output-container" class="mt-4" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 4: KV CACHE MEMORY CALCULATOR -->
+        <!-- ========================================== -->
+        <section id="tab-kv-cache" class="tab-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>KV Cache VRAM Sizing & Head Compression Calculator</h2>
+                    <p class="section-desc">
+                        Calculate exact GPU memory requirements for serving autoregressive LLMs.
+                        Discover why GQA is the architectural cornerstone of modern 32k–128k context deployments.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid-2col">
+                <!-- Calculator Controls -->
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Model & Generation Parameters</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label for="kv-context-len">Context Length (Tokens): <span id="label-context-len" class="val-highlight">8,192</span></label>
+                            <input type="range" id="kv-context-len" class="slider-input" min="1024" max="131072" step="1024" value="8192" oninput="updateKVCalc()">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="kv-batch-size">Concurrent Batch Size (Users): <span id="label-batch-size" class="val-highlight">1</span></label>
+                            <input type="range" id="kv-batch-size" class="slider-input" min="1" max="64" step="1" value="1" oninput="updateKVCalc()">
+                        </div>
+
+                        <div class="grid-2col">
+                            <div class="form-group">
+                                <label for="kv-layers">Transformer Layers:</label>
+                                <input type="number" id="kv-layers" class="input-text" value="32" onchange="updateKVCalc()">
+                            </div>
+                            <div class="form-group">
+                                <label for="kv-head-dim">Head Dimension (d<sub>head</sub>):</label>
+                                <input type="number" id="kv-head-dim" class="input-text" value="128" onchange="updateKVCalc()">
+                            </div>
+                        </div>
+
+                        <div class="grid-2col">
+                            <div class="form-group">
+                                <label for="kv-q-heads">Query Heads (H<sub>Q</sub>):</label>
+                                <input type="number" id="kv-q-heads" class="input-text" value="32" onchange="updateKVCalc()">
+                            </div>
+                            <div class="form-group">
+                                <label for="kv-kv-heads">KV Heads in GQA (H<sub>KV</sub>):</label>
+                                <input type="number" id="kv-kv-heads" class="input-text" value="8" onchange="updateKVCalc()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Memory Results Card -->
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>VRAM Footprint Comparison</h3>
+                        <span class="badge-tag">FP16 Precision</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="kv-results-grid">
+                            <div class="kv-card kv-mha">
+                                <span class="kv-card-title">Standard MHA (32 KV Heads)</span>
+                                <div class="kv-val" id="val-mha-gb">-- GB</div>
+                                <span class="kv-sub">Baseline memory requirement</span>
+                            </div>
+
+                            <div class="kv-card kv-gqa featured-card">
+                                <span class="kv-card-title">GQA (4:1 Compression, 8 KV Heads)</span>
+                                <div class="kv-val text-success" id="val-gqa-gb">-- GB</div>
+                                <span class="kv-sub text-success" id="val-gqa-saved">-- GB Saved (75% Reduction!)</span>
+                            </div>
+
+                            <div class="kv-card kv-mqa">
+                                <span class="kv-card-title">MQA (1 KV Head)</span>
+                                <div class="kv-val" id="val-mqa-gb">-- GB</div>
+                                <span class="kv-sub">Maximum possible compression</span>
+                            </div>
+                        </div>
+
+                        <div class="insight-box mt-3">
+                            <h4>Why is KV Cache Memory Critical in Production?</h4>
+                            <p>
+                                Unlike weights which remain static in GPU memory, the KV cache grows dynamically with every token generated:
+                                <code class="math-inline">Memory = 2 &times; Layers &times; Batch &times; SeqLen &times; H<sub>KV</sub> &times; d<sub>head</sub> &times; 2 bytes</code>.
+                                In a 32k context, standard MHA causes Out-Of-Memory (OOM) errors even on 80GB A100s. GQA enables serving 4&times; to 8&times; more users on identical hardware!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 5: BENCHMARK & KNOWLEDGE QUIZ -->
+        <!-- ========================================== -->
+        <section id="tab-benchmark" class="tab-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>Performance Benchmark & Architectural Quiz Arena</h2>
+                    <p class="section-desc">
+                        Measure real NumPy execution latencies across sequence scaling and test your mastery of attention equations and designs.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Benchmark Section -->
+            <div class="card glass-card">
+                <div class="card-header">
+                    <h3>Empirical Latency & FLOPs Benchmark</h3>
+                    <button class="btn-primary" onclick="runBenchmark()">Run Live Speed Benchmark</button>
+                </div>
+                <div class="card-body">
+                    <p class="card-sub-info">Evaluates runtime overhead across sequence lengths N = [64, 128, 256, 512, 1024].</p>
+                    <div id="benchmark-results-container">
+                        <div class="placeholder-text">Click "Run Live Speed Benchmark" to start benchmarking...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Knowledge Check Arena -->
+            <div class="card glass-card mt-4">
+                <div class="card-header">
+                    <h3>Attention Architecture Mastery Quiz</h3>
+                    <span class="badge-tag">5 Concept Verification Challenges</span>
+                </div>
+                <div class="card-body">
+                    <div class="quiz-container" id="quiz-container">
+                        <!-- Questions populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>Machine Learning B02 · Master Educational Series · Module 12: Advanced Attention</p>
+        <p class="footer-sub">Implemented in Pure NumPy & FastAPI · Running on <code>http://localhost:8155</code></p>
+    </footer>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

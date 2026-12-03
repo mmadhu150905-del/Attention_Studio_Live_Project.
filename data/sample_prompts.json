@@ -1,0 +1,75 @@
+{
+  "scaled_dot_product_samples": [
+    {
+      "title": "Pronoun Resolution (Winograd Schema)",
+      "text": "The animal didn't cross the street because it was too tired",
+      "description": "Notice how 'it' attends heavily to 'animal' and 'tired'."
+    },
+    {
+      "title": "Transformer Core Definition",
+      "text": "Attention mechanisms compute weighted context representations dynamically across sequences",
+      "description": "All-to-all dense self-attention demonstrating semantic clustering."
+    },
+    {
+      "title": "Causal Autoregressive Language Modeling",
+      "text": "Next token prediction requires strictly causal lower triangular masking",
+      "description": "Test with Causal Mask toggle enabled to witness upper-triangular zeroing."
+    }
+  ],
+  "self_vs_cross_samples": [
+    {
+      "title": "English to German Machine Translation",
+      "source": "Deep learning models translate human speech with high fidelity.",
+      "target": "Tiefe Lernmodelle übersetzen menschliche Sprache mit hoher Genauigkeit."
+    },
+    {
+      "title": "Extractive Question Answering",
+      "source": "Vaswani proposed scaled dot product attention in the landmark 2017 Transformer paper.",
+      "target": "Who proposed scaled dot product attention in 2017?"
+    },
+    {
+      "title": "Document Summarization Bridge",
+      "source": "Grouped-query attention reduces KV cache memory consumption significantly by grouping query heads across fewer key-value heads.",
+      "target": "GQA drastically reduces memory."
+    }
+  ],
+  "modern_variants_presets": [
+    {
+      "name": "Llama 3 8B Architecture",
+      "num_q_heads": 32,
+      "num_kv_heads": 8,
+      "ratio": "4:1 GQA",
+      "num_layers": 32,
+      "d_model": 4096,
+      "head_dim": 128
+    },
+    {
+      "name": "Llama 3 70B Architecture",
+      "num_q_heads": 64,
+      "num_kv_heads": 8,
+      "ratio": "8:1 GQA",
+      "num_layers": 80,
+      "d_model": 8192,
+      "head_dim": 128
+    },
+    {
+      "name": "Mistral 7B (GQA + Sliding Window)",
+      "num_q_heads": 32,
+      "num_kv_heads": 8,
+      "ratio": "4:1 GQA",
+      "window_size": 4096,
+      "num_layers": 32,
+      "d_model": 4096,
+      "head_dim": 128
+    },
+    {
+      "name": "Standard Multi-Head Attention (BERT / GPT-2)",
+      "num_q_heads": 12,
+      "num_kv_heads": 12,
+      "ratio": "1:1 MHA",
+      "num_layers": 12,
+      "d_model": 768,
+      "head_dim": 64
+    }
+  ]
+}
